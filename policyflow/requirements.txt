@@ -1,0 +1,9 @@
+torch>=2.2
+gymnasium>=0.29
+fastapi>=0.110
+uvicorn[standard]>=0.29
+pydantic>=2.6
+numpy>=1.26
+pandas>=2.2
+mlflow>=2.11
+prometheus-fastapi-instrumentator>=7.0

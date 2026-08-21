@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Lint
+        run: |
+          pip install ruff
+          ruff check .
+
+      - name: Smoke-test data generation
+        run: python data/generate_synthetic_data.py --out /tmp/smoke.csv --rows 2000
+
+      - name: Smoke-test training (tiny run)
+        run: python train.py --data /tmp/smoke.csv --episodes 3 --max-episode-steps 50 --no-mlflow --out /tmp/smoke_model.pt
+
+      - name: Smoke-test evaluation
+        run: python evaluate.py --data /tmp/smoke.csv --model /tmp/smoke_model.pt --episodes 3
+
+      - name: Run unit tests
+        run: pytest -q
+
+      - name: Build Docker image
+        run: docker build -t policyflow-api:${{ github.sha }} .
+
+      # Deployment step intentionally omitted -- wire this to your registry
+      # (ECR/GCR/Docker Hub) and cluster credentials once you have them.

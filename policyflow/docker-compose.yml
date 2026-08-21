@@ -1,0 +1,58 @@
+version: "3.9"
+
+services:
+  policyflow-api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      MODEL_PATH: /app/models/dqn_trading.pt
+      MODEL_VERSION: dev
+      DATABASE_URL: postgresql://policyflow:policyflow@postgres:5432/policyflow
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./models:/app/models:ro  # mount so a retrained model can be swapped without rebuilding the image
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: policyflow
+      POSTGRES_PASSWORD: policyflow
+      POSTGRES_DB: policyflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # stores logged trade decisions (state, action, q-values, timestamp)
+    # for drift analysis and retraining evaluation later
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    # cache for the last N feature windows, so the serving layer doesn't
+    # have to recompute rolling features from raw ticks on every /act call
+
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - policyflow-api
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    depends_on:
+      - prometheus
+
+volumes:
+  pgdata:
